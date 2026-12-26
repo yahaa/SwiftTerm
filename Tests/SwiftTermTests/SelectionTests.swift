@@ -15,6 +15,41 @@ final class SelectionTests: TerminalDelegate {
         print ("here")
     }
     
+    @Test func longPressSelectsTextIncludingBothHalvesOfWideCharacters() {
+        let terminal = Terminal(delegate: self, options: TerminalOptions(cols: 40, rows: 3))
+        let selection = SelectionService(terminal: terminal)
+        terminal.feed(text: "x 中文复制。　https://a-b.dev/p?q=1")
+        for col in 2..<12 {
+            #expect(selection.selectToken(at: Position(col: col, row: 0), in: terminal.displayBuffer))
+            #expect(selection.getSelectedText() == "中文复制。")
+            #expect(selection.start.col == 2)
+            #expect(selection.end.col == 12)
+        }
+        #expect(selection.selectToken(at: Position(col: 19, row: 0), in: terminal.displayBuffer))
+        #expect(selection.getSelectedText() == "https://a-b.dev/p?q=1")
+        for col in [-1, 1, 12, 13, 38, 40] {
+            #expect(!selection.selectToken(at: Position(col: col, row: 0), in: terminal.displayBuffer))
+            #expect(selection.getSelectedText() == "https://a-b.dev/p?q=1")
+        }
+    }
+
+    @Test func longPressStaysOnOneRowAndCanBeExtendedByCharacter() {
+        let terminal = Terminal(delegate: self, options: TerminalOptions(cols: 10, rows: 3))
+        let selection = SelectionService(terminal: terminal)
+        terminal.feed(text: "abc 123456next")
+        for row in [-1, 2, 10] {
+            #expect(!selection.selectToken(at: Position(col: 0, row: row), in: terminal.displayBuffer))
+            #expect(!selection.active)
+        }
+        #expect(selection.selectToken(at: Position(col: 9, row: 0), in: terminal.displayBuffer))
+        #expect(selection.getSelectedText() == "123456")
+        selection.pivot = selection.start
+        selection.pivotExtend(bufferPosition: Position(col: 6, row: 0))
+        #expect(selection.getSelectedText() == "12")
+        #expect(selection.selectToken(at: Position(col: 0, row: 1), in: terminal.displayBuffer))
+        #expect(selection.getSelectedText() == "next")
+    }
+
     @Test func testDoesNotCrashWhenSelectingWordOrExpressionOutsideColumnRange() {
         let terminal = Terminal(delegate: self, options: TerminalOptions (cols: 10, rows: 10))
         let selection = SelectionService(terminal: terminal)

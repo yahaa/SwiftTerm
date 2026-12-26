@@ -6351,7 +6351,7 @@ open class Terminal {
         var first: (col: Int, char: Character)?
         var col = 0
         while col < lineLimit {
-            if let ch = linkCharacterAt(line: line, col: col), !ch.isWhitespace {
+            if let ch = characterCoveringCell(line: line, col: col), !ch.isWhitespace {
                 first = (col, ch)
                 break
             }
@@ -6364,7 +6364,7 @@ open class Terminal {
         var last: (col: Int, char: Character)?
         var rcol = lineLimit - 1
         while rcol >= first.col {
-            if let ch = linkCharacterAt(line: line, col: rcol), !ch.isWhitespace {
+            if let ch = characterCoveringCell(line: line, col: rcol), !ch.isWhitespace {
                 last = (rcol, ch)
                 break
             }
@@ -6464,7 +6464,8 @@ open class Terminal {
         return result
     }
 
-    private func linkCharacterAt(line: BufferLine, col: Int) -> Character?
+    /// A wide character covers both its leading cell and its null continuation cell.
+    func characterCoveringCell(line: BufferLine, col: Int) -> Character?
     {
         guard col >= 0 && col < line.count else {
             return nil
