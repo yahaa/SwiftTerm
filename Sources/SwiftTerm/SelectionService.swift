@@ -482,6 +482,31 @@ class SelectionService: CustomDebugStringConvertible {
         
         return result
     }
+
+    /// Select the contiguous non-whitespace text on the hit row. A blank hit leaves the menu unchanged.
+    func selectToken(at position: Position, in buffer: Buffer) -> Bool {
+        let row = position.row
+        guard row >= 0, row < buffer.lines.count else { return false }
+        let line = buffer.lines[row]
+        let limit = min(line.count, buffer.cols)
+        func isText(_ col: Int) -> Bool {
+            terminal.characterCoveringCell(line: line, col: col)?.isWhitespace == false
+        }
+        guard position.col >= 0, position.col < limit, isText(position.col) else { return false }
+        var lower = position.col
+        var upper = lower + 1
+        while lower > 0, isText(lower - 1) { lower -= 1 }
+        while upper < limit, isText(upper) { upper += 1 }
+
+        start = Position(col: lower, row: row)
+        end = Position(col: upper, row: row)
+        pivot = nil
+        selectingRows = false
+        selectionMode = .character
+        setActiveAndNotify()
+        return true
+    }
+
     /**
      * Implements the behavior to select the word at the specified position or an expression
      * which is a balanced set parenthesis, braces or brackets

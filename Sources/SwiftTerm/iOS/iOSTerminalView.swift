@@ -142,6 +142,10 @@ open class TerminalView: UIScrollView, UITextInputTraits, UIKeyInput, UIScrollVi
      */
     public var allowMouseReporting: Bool = true
 
+    /// Select the run of non-whitespace text under a long press before presenting the edit menu.
+    /// A press on blank cells or with an existing selection still opens the usual menu.
+    public var selectsTextOnLongPress = false
+
     /// Controls how link tracking resolves hovered links:
     /// `.explicit` = OSC 8 only, `.implicit` = explicit + implicit fallback, `.none` = off.
     public var linkReporting: LinkReporting = .implicit
@@ -483,6 +487,7 @@ open class TerminalView: UIScrollView, UITextInputTraits, UIKeyInput, UIScrollVi
     }
     
     @objc open override func paste (_ sender: Any?) {
+        if selectsTextOnLongPress { selection.selectNone() }
         disableSelectionPanGesture()
         if let start = UIPasteboard.general.string {
             if terminal.bracketedPasteMode {
@@ -594,14 +599,17 @@ open class TerminalView: UIScrollView, UITextInputTraits, UIKeyInput, UIScrollVi
     
     @objc func longPress (_ gestureRecognizer: UILongPressGestureRecognizer)
     {
-         if gestureRecognizer.state == .began {
-             let _ = self.becomeFirstResponder()
-             let tapLocation = gestureRecognizer.location(in: gestureRecognizer.view)
-             let tapRegion = makeContextMenuRegionForTap (point: tapLocation)
-             
-             showContextMenu (forRegion: tapRegion,
-                              pos: calculateTapHit (gesture: gestureRecognizer).grid)
-          }
+        guard gestureRecognizer.state == .began else { return }
+        _ = becomeFirstResponder()
+        let hit = calculateTapHit(gesture: gestureRecognizer).grid
+        if selectsTextOnLongPress, !selection.active, selection.selectToken(at: hit, in: terminal.displayBuffer) {
+            enableSelectionPanGesture()
+            showContextMenu(forRegion: makeContextMenuRegionForSelection(), pos: hit)
+            queuePendingDisplay()
+        } else {
+            let point = gestureRecognizer.location(in: gestureRecognizer.view)
+            showContextMenu(forRegion: makeContextMenuRegionForTap(point: point), pos: hit)
+        }
     }
     
     /// This controls whether the backspace should send ^? or ^H, the default is ^?
